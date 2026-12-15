@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Study Scheduler — Day Scholars &amp; Hostellers</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="./data.js"></script>
+  <script defer src="./scheduler.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen">
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- Top Mode Banner -->
+    <div id="mode-banner" class="bg-violet-50 border border-violet-200 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-violet-900">
+      <div>
+        <span class="font-semibold">Deterministic Gap-Aware Scheduler:</span>
+        Converts irregular free periods between classes into realistic study sessions—automatically adapting to Day Scholar commute windows or Hosteller routines. Saved locally in <code class="font-mono bg-violet-100 px-1 py-0.5 rounded">localStorage</code>.
+      </div>
+      <span id="mode-window-pill" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 font-semibold shrink-0"></span>
+    </div>
+
+    <!-- Header & Controls -->
+    <header class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+            SS
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Smart Study Scheduler</h1>
+            <p class="text-xs text-slate-500">Free-time gap detector • Cancelled-lecture replanning • Peer revision overlap</p>
+          </div>
+        </div>
+
+        <!-- Day Scholar / Hosteller Toggle + Tabs -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="group" aria-label="Student routine mode">
+            <button id="btn-mode-day-scholar" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+              Day Scholar
+            </button>
+            <button id="btn-mode-hosteller" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+              Hosteller
+            </button>
+          </div>
+
+          <nav class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200 gap-1" aria-label="Primary tabs">
+            <button data-tab="planner" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+              Daily Planner
+            </button>
+            <button data-tab="tasks" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+              Tasks <span id="nav-tasks-badge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-violet-600 text-white font-bold">0</span>
+            </button>
+            <button data-tab="group" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+              Peer Group Overlap
+            </button>
+          </nav>
+
+          <button id="btn-reset-presets" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+            Reset Presets
+          </button>
+        </div>
+      </div>
+
+      <!-- Day Selector & Stats Strip -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-3 border-t border-slate-100">
+        <div class="flex items-center gap-1.5" id="day-selector-pills"></div>
+        <div id="summary-stats-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+      </div>
+    </header>
+
+    <!-- TAB 1: DAILY PLANNER & FREE-GAP TIMELINE -->
+    <main id="tab-planner" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left: Chronological Timeline -->
+      <section class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 id="timeline-heading" class="text-base font-bold text-slate-900">Monday Schedule &amp; Detected Free Gaps</h2>
+            <p class="text-xs text-slate-500">Click <strong>Cancel Lecture</strong> on any class to instantly open a new study gap, or mark tasks <strong>Done / Missed</strong>.</p>
+          </div>
+          <span id="cancelled-count-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 shrink-0"></span>
+        </div>
+
+        <div id="daily-timeline-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- Right: Add Timetable Block + Unscheduled Tasks -->
+      <aside class="lg:col-span-4 space-y-5">
+        <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-slate-900">Add Class / Commitment</h2>
+          <form id="block-form" class="space-y-3">
+            <div>
+              <label for="block-title" class="block text-xs font-semibold text-slate-700 mb-1">Block Title *</label>
+              <input id="block-title" type="text" required placeholder="e.g. Compiler Design / Club Meet" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label for="block-type" class="block text-xs font-semibold text-slate-700 mb-1">Type</label>
+              <select id="block-type" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white">
+                <option value="lecture">Lecture</option>
+                <option value="lab">Lab Session</option>
+                <option value="routine">Personal / Routine</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="block-start" class="block text-xs font-semibold text-slate-700 mb-1">Start *</label>
+                <input id="block-start" type="time" required value="11:40" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label for="block-end" class="block text-xs font-semibold text-slate-700 mb-1">End *</label>
+                <input id="block-end" type="time" required value="12:30" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition">
+              Add to <span id="add-block-day-label">Mon</span> Timetable
+            </button>
+          </form>
+        </section>
+
+        <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-900">Unscheduled / Deferred Tasks</h2>
+            <span id="unscheduled-count-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">0</span>
+          </div>
+          <p class="text-xs text-slate-500">Tasks deferred by missed slots or awaiting a deeper study window.</p>
+          <div id="unscheduled-tasks-box" class="space-y-2"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- TAB 2: TASKS & DEADLINE MANAGER -->
+    <section id="tab-tasks" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <aside class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Add Academic Task</h2>
+          <p class="text-xs text-slate-500">Scheduler ranks tasks by deadline urgency, priority, and missed reschedules.</p>
+        </div>
+
+        <form id="task-form" class="space-y-3">
+          <div>
+            <label for="task-title" class="block text-xs font-semibold text-slate-700 mb-1">Task Title *</label>
+            <input id="task-title" type="text" required placeholder="e.g. OS Scheduling Algorithms Practice" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="task-subject" class="block text-xs font-semibold text-slate-700 mb-1">Subject *</label>
+              <input id="task-subject" type="text" required placeholder="e.g. OS" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label for="task-category" class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+              <select id="task-category" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300 bg-white">
+                <option value="Revision">Revision</option>
+                <option value="Lab Work">Lab Work</option>
+                <option value="Assignment">Assignment</option>
+                <option value="Exam Prep">Exam Prep</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label for="task-duration" class="block text-xs font-semibold text-slate-700 mb-1">Mins *</label>
+              <input id="task-duration" type="number" min="10" max="240" step="5" value="25" required class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label for="task-priority" class="block text-xs font-semibold text-slate-700 mb-1">Priority</label>
+              <select id="task-priority" class="w-full px-2 py-1.5 text-sm rounded-lg border border-slate-300 bg-white">
+                <option value="high">High</option>
+                <option value="medium" selected>Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+            <div>
+              <label for="task-deadline" class="block text-xs font-semibold text-slate-700 mb-1">Due Date *</label>
+              <input id="task-deadline" type="date" required class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300" />
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+            <input id="task-deep-block" type="checkbox" class="rounded border-slate-300 text-violet-600" />
+            <span>Requires 45m+ deep block (avoid short breaks)</span>
+          </label>
+          <button type="submit" class="w-full py-2 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold shadow-sm transition">
+            Add &amp; Auto-Schedule Task
+          </button>
+        </form>
+      </aside>
+
+      <div class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Academic Task Queue</h2>
+            <p class="text-xs text-slate-500">Ordered by deadline urgency, priority, and missed-session boost.</p>
+          </div>
+          <div id="task-filter-pills" class="inline-flex rounded-lg bg-slate-100 p-1 text-xs">
+            <button data-filter="all" type="button" class="px-2.5 py-1 rounded-md font-semibold">All</button>
+            <button data-filter="pending" type="button" class="px-2.5 py-1 rounded-md font-semibold">Pending</button>
+            <button data-filter="completed" type="button" class="px-2.5 py-1 rounded-md font-semibold">Completed</button>
+          </div>
+        </div>
+        <div id="tasks-queue-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PEER STUDY GROUP OVERLAP -->
+    <section id="tab-group" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <aside class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Select Study Group Peers</h2>
+          <p class="text-xs text-slate-500">Find common free windows across day scholars and hostellers on <strong id="group-day-label">Mon</strong>.</p>
+        </div>
+
+        <div id="peer-selector-list" class="space-y-2"></div>
+
+        <div class="pt-3 border-t border-slate-100">
+          <label class="inline-flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+            <input id="toggle-privacy-mode" type="checkbox" checked class="mt-0.5 rounded border-slate-300 text-violet-600" />
+            <span>
+              <strong>Privacy Mode:</strong> Share free slots only (hide peer class/commute names)
+            </span>
+          </label>
+        </div>
+      </aside>
+
+      <div class="lg:col-span-8 space-y-5">
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-900">Common Overlapping Free Slots (≥ 30 min)</h2>
+            <span id="common-slots-count" class="text-xs font-semibold text-violet-700"></span>
+          </div>
+          <div id="common-slots-list" class="space-y-2.5"></div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-slate-900">Locked Group Revision Sessions</h2>
+          <div id="group-sessions-list" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-slate-900">Peer Busy Windows</h2>
+          <div id="peer-schedules-preview" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+</body>
+</html>

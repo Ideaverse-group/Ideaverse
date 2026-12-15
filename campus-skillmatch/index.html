@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus SkillMatch — Complementary Hackathon Team Matching</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="./data.js"></script>
+  <script defer src="./matcher.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen">
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- Top Notice -->
+    <div class="bg-sky-50 border border-sky-200 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-sky-900">
+      <div>
+        <span class="font-semibold">Transparent Matching (No Black-Box AI):</span>
+        Ranked via <code class="font-mono bg-sky-100 px-1.5 py-0.5 rounded">Score = 0.40S + 0.25I + 0.20A + 0.15G</code> (Complementary skills, Interests, Availability, Goal). All changes save locally in <code class="font-mono">localStorage</code>.
+      </div>
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-semibold shrink-0">Campus Pilot MVP</span>
+    </div>
+
+    <!-- Header & Navigation -->
+    <header class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+          SM
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Campus SkillMatch</h1>
+          <p class="text-xs text-slate-500">Resume-style profiles • Missing-role project matching • Team invite workflow</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <nav class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200 gap-1" aria-label="Primary tabs">
+          <button data-tab="teammates" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            Find Teammates
+          </button>
+          <button data-tab="projects" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            Project Board <span id="nav-projects-count" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-200 text-slate-700 font-bold">0</span>
+          </button>
+          <button data-tab="requests" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            Requests &amp; Teams <span id="nav-requests-badge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-bold">0</span>
+          </button>
+          <button data-tab="profile" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            My Resume Profile
+          </button>
+        </nav>
+
+        <button id="btn-reset-demo" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+          Reset Demo Data
+        </button>
+      </div>
+    </header>
+
+    <!-- Active User Summary Bar -->
+    <section id="active-user-bar" class="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3"></section>
+
+    <!-- TAB 1: FIND TEAMMATES -->
+    <main id="tab-teammates" class="space-y-4">
+      <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="lg:col-span-2">
+            <label for="filter-search" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Search Name / Skill / Bio</label>
+            <input id="filter-search" type="text" placeholder="e.g. Figma, React, Kalolsavam, Python..." class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label for="filter-role" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Needed Skill / Role</label>
+            <select id="filter-role" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"></select>
+          </div>
+          <div>
+            <label for="filter-interest" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Interest Domain</label>
+            <select id="filter-interest" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"></select>
+          </div>
+          <div>
+            <label for="filter-availability" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Availability</label>
+            <select id="filter-availability" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"></select>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500">
+          <span id="teammates-count-label"></span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+            <input id="filter-complementary-only" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+            Show only complementary skills I lack
+          </label>
+        </div>
+      </section>
+
+      <section id="teammates-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></section>
+    </main>
+
+    <!-- TAB 2: PROJECT BOARD -->
+    <section id="tab-projects" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left: Post a Project Idea -->
+      <aside class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Post a Project Idea</h2>
+          <p class="text-xs text-slate-500">Specify filled and missing roles so complementary teammates can match and apply.</p>
+        </div>
+
+        <form id="project-form" class="space-y-3">
+          <div>
+            <label for="proj-title" class="block text-xs font-semibold text-slate-700 mb-1">Project Title *</label>
+            <input id="proj-title" type="text" required placeholder="e.g. Campus Shuttle Live Tracker" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label for="proj-event" class="block text-xs font-semibold text-slate-700 mb-1">Hackathon / Course Context *</label>
+            <input id="proj-event" type="text" required placeholder="e.g. KTU Mini-Project / IEDC Hack" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label for="proj-desc" class="block text-xs font-semibold text-slate-700 mb-1">Short Pitch *</label>
+            <textarea id="proj-desc" rows="2" required placeholder="What problem does it solve and what is the demo goal?" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="proj-goal" class="block text-xs font-semibold text-slate-700 mb-1">Project Goal</label>
+              <select id="proj-goal" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"></select>
+            </div>
+            <div>
+              <label for="proj-avail" class="block text-xs font-semibold text-slate-700 mb-1">Schedule Needed</label>
+              <select id="proj-avail" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"></select>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-slate-700 mb-1">Filled Roles (Already Covered)</span>
+            <div id="proj-filled-roles" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-slate-700 mb-1">Missing Roles Needed *</span>
+            <div id="proj-needed-roles" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-slate-700 mb-1">Domain Interests</span>
+            <div id="proj-interests" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <button type="submit" class="w-full py-2 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition">
+            Publish Project Post
+          </button>
+        </form>
+      </aside>
+
+      <!-- Right: Project Listings -->
+      <div class="lg:col-span-8 space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Open Campus Projects</h2>
+            <p class="text-xs text-slate-500">Click <strong>Find Missing Teammates</strong> on any project to run role-gap scoring.</p>
+          </div>
+          <select id="filter-project-role" class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"></select>
+        </div>
+
+        <div id="projects-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: REQUESTS & TEAMS -->
+    <section id="tab-requests" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900">Incoming Invites &amp; Join Requests</h2>
+          <span id="incoming-count-pill" class="text-xs text-slate-500"></span>
+        </div>
+        <div id="incoming-requests-list" class="space-y-3"></div>
+      </div>
+
+      <div class="lg:col-span-6 space-y-5">
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <h2 class="text-base font-bold text-slate-900">Sent Invites &amp; Applications</h2>
+          <p class="text-xs text-slate-500">Includes a demo <em>Simulate Accept</em> trigger so you can test role-filling and contact unlock live.</p>
+          <div id="outgoing-requests-list" class="space-y-3"></div>
+        </div>
+
+        <div class="bg-white border border-emerald-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <h2 class="text-base font-bold text-emerald-900">Confirmed Teams &amp; Contact Handoff</h2>
+          <p class="text-xs text-emerald-700">Contact handles unlock automatically once either side accepts a request.</p>
+          <div id="connected-teams-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MY RESUME PROFILE -->
+    <section id="tab-profile" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left: Editor -->
+      <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Edit My Resume-Style Profile</h2>
+            <p class="text-xs text-slate-500">Updates immediately recompute every match score across the app.</p>
+          </div>
+          <span id="profile-saved-badge" class="hidden text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">Saved</span>
+        </div>
+
+        <form id="profile-form" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="prof-name" class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+              <input id="prof-name" type="text" required class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label for="prof-year" class="block text-xs font-semibold text-slate-700 mb-1">Year</label>
+              <select id="prof-year" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white">
+                <option value="1st Year">1st Year</option>
+                <option value="2nd Year">2nd Year</option>
+                <option value="3rd Year">3rd Year</option>
+                <option value="4th Year">4th Year</option>
+              </select>
+            </div>
+            <div>
+              <label for="prof-branch" class="block text-xs font-semibold text-slate-700 mb-1">Branch / Dept</label>
+              <input id="prof-branch" type="text" placeholder="e.g. CSE" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300" />
+            </div>
+          </div>
+
+          <div>
+            <label for="prof-headline" class="block text-xs font-semibold text-slate-700 mb-1">Resume Headline</label>
+            <input id="prof-headline" type="text" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300" />
+          </div>
+
+          <div>
+            <label for="prof-bio" class="block text-xs font-semibold text-slate-700 mb-1">Summary / What You Bring</label>
+            <textarea id="prof-bio" rows="2" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300"></textarea>
+          </div>
+
+          <!-- Skills Builder -->
+          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">Skills &amp; Proficiency</span>
+              <span class="text-[11px] text-slate-500">Used for complementary skill fit (40%)</span>
+            </div>
+            <div id="prof-skills-chips" class="flex flex-wrap gap-2"></div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <select id="add-skill-role" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"></select>
+              <select id="add-skill-level" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"></select>
+              <button id="btn-add-skill" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">
+                + Add Skill
+              </button>
+            </div>
+          </div>
+
+          <!-- Interests & Availability -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+              <span class="block text-xs font-bold text-slate-800">Interests (25%)</span>
+              <div id="prof-interests-box" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+              <span class="block text-xs font-bold text-slate-800">Availability (20%)</span>
+              <div id="prof-avail-box" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Goal, Portfolio, Contact -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="prof-goal" class="block text-xs font-semibold text-slate-700 mb-1">Primary Goal (15%)</label>
+              <select id="prof-goal" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"></select>
+            </div>
+            <div>
+              <label for="prof-portfolio" class="block text-xs font-semibold text-slate-700 mb-1">GitHub / Portfolio URL</label>
+              <input id="prof-portfolio" type="url" placeholder="https://github.com/..." class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label for="prof-contact" class="block text-xs font-semibold text-slate-700 mb-1">Contact Handle (Unlocked on Accept)</label>
+              <input id="prof-contact" type="text" placeholder="Discord / WhatsApp" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300" />
+            </div>
+          </div>
+
+          <div>
+            <label for="prof-highlights" class="block text-xs font-semibold text-slate-700 mb-1">Resume Highlights (One per line)</label>
+            <textarea id="prof-highlights" rows="2" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300"></textarea>
+          </div>
+
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition">
+            Save Resume Profile
+          </button>
+        </form>
+
+        <!-- Optional Certificates Attachment Section -->
+        <div class="border-t border-slate-200 pt-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Optional Certificates &amp; Badges</h3>
+            <p class="text-xs text-slate-500">Attach hackathon, workshop, or NPTEL certificates to build trust on your resume card.</p>
+          </div>
+
+          <form id="cert-form" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="sm:col-span-2">
+              <label for="cert-title" class="block text-[11px] font-semibold text-slate-600 mb-1">Certificate Title *</label>
+              <input id="cert-title" type="text" required placeholder="e.g. Figma UI Sprint Winner" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white" />
+            </div>
+            <div>
+              <label for="cert-issuer" class="block text-[11px] font-semibold text-slate-600 mb-1">Issuer *</label>
+              <input id="cert-issuer" type="text" required placeholder="e.g. TinkerHub" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white" />
+            </div>
+            <div>
+              <label for="cert-date" class="block text-[11px] font-semibold text-slate-600 mb-1">Date</label>
+              <input id="cert-date" type="date" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="cert-file" class="block text-[11px] font-semibold text-slate-600 mb-1">Optional File (Image or PDF)</label>
+              <input id="cert-file" type="file" accept="image/*,.pdf" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700" />
+            </div>
+            <div>
+              <button type="submit" class="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">
+                + Attach
+              </button>
+            </div>
+          </form>
+
+          <div id="my-certs-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- Right: Live Resume Card Preview -->
+      <aside id="my-resume-preview" class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"></aside>
+    </section>
+
+  </div>
+
+  <!-- Resume Profile Modal (Inspect Teammate + Optional Certificates) -->
+  <div id="resume-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="resume-modal-title" class="text-sm font-bold text-slate-900">Student Resume</h3>
+        <button id="btn-close-resume-modal" type="button" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Close</button>
+      </div>
+      <div id="resume-modal-body" class="p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Missing-Role Matcher Modal (For any Project) -->
+  <div id="role-match-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="role-match-title" class="text-sm font-bold text-slate-900">Missing-Role Teammate Recommendations</h3>
+          <p id="role-match-subtitle" class="text-xs text-slate-500"></p>
+        </div>
+        <button id="btn-close-role-modal" type="button" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Close</button>
+      </div>
+      <div id="role-match-body" class="p-5 overflow-y-auto space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Send Invite / Join Request Modal -->
+  <div id="request-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="request-modal-title" class="text-sm font-bold text-slate-900">Send Request</h3>
+        <button id="btn-close-request-modal" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Close</button>
+      </div>
+      <form id="request-modal-form" class="p-5 space-y-3">
+        <div id="request-modal-target-info" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2.5"></div>
+        <div id="request-modal-project-wrap">
+          <label for="req-project-select" class="block text-xs font-semibold text-slate-700 mb-1">Project / Team Context</label>
+          <select id="req-project-select" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white"></select>
+        </div>
+        <div>
+          <label for="req-role-select" class="block text-xs font-semibold text-slate-700 mb-1">Role to Fill</label>
+          <select id="req-role-select" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white"></select>
+        </div>
+        <div>
+          <label for="req-note-input" class="block text-xs font-semibold text-slate-700 mb-1">Short Intro Note</label>
+          <textarea id="req-note-input" rows="2" placeholder="Hey! Your skills complement our project..." class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300"></textarea>
+        </div>
+        <button type="submit" class="w-full py-2 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition">
+          Send Request
+        </button>
+      </form>
+    </div>
+  </div>
+
+</body>
+</html>

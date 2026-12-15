@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KTU Activity Points Tracker — Verify-First Audit</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+      }
+      #app-shell,
+      #proof-modal,
+      #audit-preview-modal {
+        display: none !important;
+      }
+      #print-audit-sheet {
+        display: block !important;
+      }
+    }
+    @media screen {
+      #print-audit-sheet {
+        display: none;
+      }
+    }
+  </style>
+  <script defer src="./rules.js"></script>
+  <script defer src="./engine.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen">
+
+  <!-- Main Interactive App Shell -->
+  <div id="app-shell" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- Honest Verify-First Banner -->
+    <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-amber-900">
+      <div>
+        <span class="font-semibold">Verify-First Mode:</span>
+        Keyword pre-fill only saves typing. Nothing is auto-approved, and certificate authenticity remains with the faculty advisor. Sample scheme numbers should be verified against your official KTU handbook.
+      </div>
+      <span id="scheme-note-pill" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium shrink-0"></span>
+    </div>
+
+    <!-- Header & Controls -->
+    <header class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+              KTU
+            </div>
+            <div>
+              <h1 class="text-xl font-bold tracking-tight text-slate-900">Activity Points Tracker</h1>
+              <p class="text-xs text-slate-500">Versioned rule engine • Explainable points • Advisor review &amp; Audit PDF</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Role Toggle & Utility Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="group" aria-label="Workspace view toggle">
+            <button id="btn-view-student" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
+              Student Workspace
+            </button>
+            <button id="btn-view-advisor" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+              Advisor Queue
+              <span id="advisor-pending-badge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-bold">0</span>
+            </button>
+          </div>
+
+          <button id="btn-preview-audit" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+            Preview Audit
+          </button>
+          <button id="btn-print-audit" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+            Export Audit PDF
+          </button>
+          <button id="btn-load-demo" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
+            Load Demo
+          </button>
+          <button id="btn-reset-all" type="button" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-medium text-rose-700 transition">
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Student Metadata & Scheme Selector -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+        <div>
+          <label for="input-student-name" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Student Name</label>
+          <input id="input-student-name" type="text" placeholder="e.g. Ananya Nair" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="input-student-reg" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Register No.</label>
+          <input id="input-student-reg" type="text" placeholder="e.g. KTE24CS042" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="select-scheme" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Scheme Version</label>
+          <select id="select-scheme" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+        </div>
+        <div>
+          <label for="select-category" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Admission Category</label>
+          <select id="select-category" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+        </div>
+      </div>
+    </header>
+
+    <!-- Audit Dashboard Summary Cards (Always visible across Student/Advisor) -->
+    <section class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+      <!-- Overall Card -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Overall Audit</span>
+            <span id="overall-status-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold"></span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="overall-approved-pts" class="text-3xl font-extrabold text-slate-900">0</span>
+            <span id="overall-required-pts" class="text-sm text-slate-500 font-medium">/ 120 pts</span>
+          </div>
+          <p id="overall-projected-text" class="text-xs text-slate-500 mt-1"></p>
+        </div>
+        <div class="mt-4">
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
+            <div id="overall-bar-approved" class="bg-indigo-600 h-full transition-all" style="width: 0%"></div>
+            <div id="overall-bar-pending" class="bg-amber-300 h-full transition-all" style="width: 0%"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-500 mt-1.5">
+            <span id="overall-remaining-text"></span>
+            <span id="overall-counts-text"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Group I, II, III Cards -->
+      <div id="group-cards-container" class="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- STUDENT WORKSPACE -->
+    <main id="student-workspace" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left: Add Claim Form + Certificate Preview + Auto-fill -->
+      <section class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900">Submit Activity Certificate</h2>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">Saved locally</span>
+        </div>
+
+        <form id="claim-form" class="space-y-3.5">
+          <!-- File Upload & Preview -->
+          <div>
+            <label for="claim-file" class="block text-xs font-semibold text-slate-700 mb-1">Certificate File (Image or PDF)</label>
+            <input id="claim-file" type="file" accept="image/*,.pdf" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border border-dashed border-slate-300 rounded-xl p-2 bg-slate-50" />
+            <p id="file-size-note" class="text-[11px] text-slate-400 mt-1">Uploading triggers offline keyword pre-fill from filename.</p>
+          </div>
+
+          <!-- Live Certificate Preview Box -->
+          <div id="form-cert-preview-wrap" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+            <div class="flex items-center justify-between text-[11px] text-slate-600 mb-1.5">
+              <span id="form-cert-filename" class="font-medium truncate"></span>
+              <button id="btn-clear-file" type="button" class="text-rose-600 hover:underline shrink-0 ml-2">Remove</button>
+            </div>
+            <div id="form-cert-preview-body" class="max-h-44 overflow-hidden rounded-lg bg-white border border-slate-200 flex items-center justify-center"></div>
+          </div>
+
+          <!-- Optional Certificate Text for Keyword Auto-Fill -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="claim-raw-text" class="block text-xs font-semibold text-slate-700">Paste Certificate Text (Optional Auto-Fill)</label>
+              <button id="btn-run-autofill" type="button" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800">
+                Auto-fill fields
+              </button>
+            </div>
+            <textarea id="claim-raw-text" rows="2" placeholder='e.g. "Winner at Smart India Hackathon 2025, 36 hours"' class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            <div id="autofill-badge-area" class="hidden mt-1.5 text-[11px] bg-indigo-50 border border-indigo-100 text-indigo-800 rounded-lg px-2.5 py-1.5"></div>
+          </div>
+
+          <!-- Event Name -->
+          <div>
+            <label for="claim-event-name" class="block text-xs font-semibold text-slate-700 mb-1">Event / Program Name *</label>
+            <input id="claim-event-name" type="text" required placeholder="e.g. Smart India Hackathon 2025" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <!-- Activity Type -->
+          <div>
+            <label for="claim-activity" class="block text-xs font-semibold text-slate-700 mb-1">Activity Category *</label>
+            <select id="claim-activity" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+
+          <!-- Level + Duration + Date -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2">
+              <label for="claim-level" class="block text-xs font-semibold text-slate-700 mb-1">Achievement / Role Level *</label>
+              <select id="claim-level" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            </div>
+            <div>
+              <label for="claim-date" class="block text-xs font-semibold text-slate-700 mb-1">Event Date *</label>
+              <input id="claim-date" type="date" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="claim-duration" class="block text-xs font-semibold text-slate-700 mb-1">Duration (Hours)</label>
+              <input id="claim-duration" type="number" min="0" step="1" placeholder="e.g. 24" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <!-- Live Rule Preview Box -->
+          <div id="live-rule-preview" class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1"></div>
+
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+            Submit Claim to Advisor Queue
+          </button>
+        </form>
+      </section>
+
+      <!-- Right: Claims List with Rule Engine Explanations -->
+      <section class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Claims &amp; Rule Engine Breakdown</h2>
+            <p class="text-xs text-slate-500">Shows exact points counted, caps, duplicate exclusions, and advisor remarks.</p>
+          </div>
+          <div id="claims-filter-tabs" class="inline-flex rounded-lg bg-slate-100 p-1 text-xs">
+            <button data-filter="all" type="button" class="px-2.5 py-1 rounded-md font-semibold">All</button>
+            <button data-filter="approved" type="button" class="px-2.5 py-1 rounded-md font-semibold">Approved</button>
+            <button data-filter="pending" type="button" class="px-2.5 py-1 rounded-md font-semibold">Pending</button>
+            <button data-filter="rejected" type="button" class="px-2.5 py-1 rounded-md font-semibold">Rejected</button>
+          </div>
+        </div>
+
+        <div id="student-claims-list" class="space-y-3"></div>
+      </section>
+    </main>
+
+    <!-- ADVISOR REVIEW QUEUE -->
+    <section id="advisor-workspace" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left: Queue List -->
+        <div class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-900">Review Queue</h2>
+            <span id="queue-count-label" class="text-xs text-slate-500"></span>
+          </div>
+          <p class="text-xs text-slate-500">Select a claim to inspect certificate proof beside automated rule checks.</p>
+          <div id="advisor-queue-list" class="space-y-2 max-h-[540px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Right: Side-by-side Proof + Rule Check + Decision -->
+        <div id="advisor-detail-pane" class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Proof Lightbox Modal -->
+  <div id="proof-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="proof-modal-title" class="text-sm font-bold text-slate-900">Certificate Proof</h3>
+          <p id="proof-modal-subtitle" class="text-xs text-slate-500"></p>
+        </div>
+        <button id="btn-close-proof-modal" type="button" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Close</button>
+      </div>
+      <div id="proof-modal-body" class="p-4 overflow-auto bg-slate-50 flex items-center justify-center min-h-[300px]"></div>
+    </div>
+  </div>
+
+  <!-- On-screen Audit Preview Modal -->
+  <div id="audit-preview-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Audit Report Preview</h3>
+        <div class="flex items-center gap-2">
+          <button id="btn-modal-print" type="button" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Print / Save as PDF</button>
+          <button id="btn-close-audit-modal" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Close</button>
+        </div>
+      </div>
+      <div id="audit-preview-modal-body" class="p-6 overflow-auto bg-white"></div>
+    </div>
+  </div>
+
+  <!-- Dedicated Print Sheet (Rendered cleanly on window.print()) -->
+  <div id="print-audit-sheet" class="max-w-4xl mx-auto p-6"></div>
+
+</body>
+</html>

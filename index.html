@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KTU Campus Hub — Activity Points, SkillMatch &amp; Smart Study Scheduler</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Reuse deterministic engines directly with zero code duplication -->
+  <script defer src="./ktu-points-tracker/rules.js"></script>
+  <script defer src="./ktu-points-tracker/engine.js"></script>
+  <script defer src="./campus-skillmatch/data.js"></script>
+  <script defer src="./campus-skillmatch/matcher.js"></script>
+  <script defer src="./smart-study-scheduler/data.js"></script>
+  <script defer src="./smart-study-scheduler/scheduler.js"></script>
+  <script defer src="./hub.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation Shell -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-xs tracking-wider shadow-sm">
+          HUB
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">Campus Student Companion</h1>
+          <p class="text-[11px] text-slate-500">Shared <code class="font-mono">localStorage</code> context across KTU Points, SkillMatch &amp; Study Scheduler</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <nav class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200 gap-1" aria-label="Workspace switcher">
+          <button data-hub-view="overview" type="button" class="hub-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            Landing Overview
+          </button>
+          <button data-hub-view="ktu" type="button" class="hub-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            1. Activity Points
+          </button>
+          <button data-hub-view="skillmatch" type="button" class="hub-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            2. Campus SkillMatch
+          </button>
+          <button data-hub-view="scheduler" type="button" class="hub-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            3. Study Scheduler
+          </button>
+        </nav>
+
+        <button id="btn-hub-reset-all" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+          Reset All Demo Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- VIEW 1: UNIFIED LANDING OVERVIEW -->
+  <main id="hub-overview" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+
+    <!-- Hero + Shared Student Context Editor -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1.5 max-w-2xl">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+            3 Integrated Campus Modules • Pure Frontend • Zero Paid APIs
+          </span>
+          <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">
+            One Student Context, Three Focused Workflows
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-600">
+            Update your student profile, KTU scheme, or Day Scholar / Hosteller routine below—changes sync automatically to all three apps via <code class="font-mono bg-slate-100 px-1 rounded">localStorage</code>.
+          </p>
+        </div>
+
+        <div id="hub-sync-indicator" class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 shrink-0">
+          Shared Context Synced
+        </div>
+      </div>
+
+      <!-- Shared Student Context Form -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 pt-4 border-t border-slate-100">
+        <div>
+          <label for="ctx-name" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Student Name</label>
+          <input id="ctx-name" type="text" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="ctx-reg" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Register No.</label>
+          <input id="ctx-reg" type="text" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="ctx-year" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Year &amp; Branch</label>
+          <div class="flex gap-1.5">
+            <select id="ctx-year" class="w-1/2 px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">
+              <option value="1st Year">1st Yr</option>
+              <option value="2nd Year">2nd Yr</option>
+              <option value="3rd Year">3rd Yr</option>
+              <option value="4th Year">4th Yr</option>
+            </select>
+            <input id="ctx-branch" type="text" placeholder="CSE" class="w-1/2 px-2 py-1.5 text-xs rounded-lg border border-slate-300" />
+          </div>
+        </div>
+        <div>
+          <label for="ctx-scheme" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">KTU Scheme</label>
+          <select id="ctx-scheme" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">
+            <option value="ktu-2024">KTU 2024 (120 / 40 min)</option>
+            <option value="ktu-2019">KTU 2019 (100 total)</option>
+          </select>
+        </div>
+        <div>
+          <label for="ctx-category" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Admission Type</label>
+          <select id="ctx-category" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">
+            <option value="regular">Regular B.Tech</option>
+            <option value="lateral">Lateral Entry</option>
+            <option value="pwd">PwD Category</option>
+          </select>
+        </div>
+        <div>
+          <label for="ctx-routine-mode" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Campus Routine</label>
+          <div class="flex gap-1.5">
+            <select id="ctx-routine-mode" class="w-2/3 px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">
+              <option value="day_scholar">Day Scholar</option>
+              <option value="hosteller">Hosteller</option>
+            </select>
+            <select id="ctx-day" class="w-1/3 px-1.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">
+              <option value="Mon">Mon</option>
+              <option value="Tue">Tue</option>
+              <option value="Wed">Wed</option>
+              <option value="Thu">Thu</option>
+              <option value="Fri">Fri</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cross-Module Live Insight Banner -->
+    <section id="cross-module-insights" class="bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 shadow-sm"></section>
+
+    <!-- 3 Live Module Cards -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+      <!-- Card 1: KTU Activity Points Tracker -->
+      <article class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+        <div class="space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">KTU</div>
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Activity Points Tracker</h3>
+                <p class="text-[11px] text-slate-500">Rule Engine • Advisor Queue • Audit PDF</p>
+              </div>
+            </div>
+            <span id="card-ktu-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold"></span>
+          </div>
+
+          <div id="card-ktu-metrics" class="space-y-2.5"></div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
+          <button data-hub-view="ktu" type="button" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+            Open Tracker Here
+          </button>
+          <a href="./ktu-points-tracker/index.html" target="_blank" rel="noopener noreferrer" class="py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+            Full Tab ↗
+          </a>
+        </div>
+      </article>
+
+      <!-- Card 2: Campus SkillMatch -->
+      <article class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+        <div class="space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-xs">SM</div>
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Campus SkillMatch</h3>
+                <p class="text-[11px] text-slate-500">Missing-Role &amp; Weighted Matching</p>
+              </div>
+            </div>
+            <span id="card-sm-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold"></span>
+          </div>
+
+          <div id="card-sm-metrics" class="space-y-2.5"></div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
+          <button data-hub-view="skillmatch" type="button" class="flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm transition">
+            Open SkillMatch Here
+          </button>
+          <a href="./campus-skillmatch/index.html" target="_blank" rel="noopener noreferrer" class="py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+            Full Tab ↗
+          </a>
+        </div>
+      </article>
+
+      <!-- Card 3: Smart Study Scheduler -->
+      <article class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+        <div class="space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center font-bold text-xs">SS</div>
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Smart Study Scheduler</h3>
+                <p class="text-[11px] text-slate-500">Free Gaps • Cancelled Classes • Peer Overlap</p>
+              </div>
+            </div>
+            <span id="card-ss-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold"></span>
+          </div>
+
+          <div id="card-ss-metrics" class="space-y-2.5"></div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
+          <button data-hub-view="scheduler" type="button" class="flex-1 py-2 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition">
+            Open Scheduler Here
+          </button>
+          <a href="./smart-study-scheduler/index.html" target="_blank" rel="noopener noreferrer" class="py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+            Full Tab ↗
+          </a>
+        </div>
+      </article>
+
+    </section>
+
+    <!-- Architecture & Honest Scope Footer -->
+    <footer class="bg-white border border-slate-200 rounded-2xl p-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>
+        <strong>Shared Data Layer:</strong> Writes directly to <code class="font-mono">ktu_activity_tracker_v1</code>, <code class="font-mono">campus_skillmatch_v1</code>, and <code class="font-mono">smart_study_scheduler_v1</code>.
+      </div>
+      <div>Verify KTU rule weights with official handbook before institutional use.</div>
+    </footer>
+  </main>
+
+  <!-- VIEW 2: EMBEDDED MODULE WORKSPACE FRAME -->
+  <section id="hub-workspace-frame-wrap" class="hidden flex-1 flex flex-col max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3">
+    <div class="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs">
+      <div class="flex items-center gap-2">
+        <button id="btn-back-overview" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">
+          ← Back to Overview
+        </button>
+        <span id="workspace-frame-title" class="font-bold text-slate-900"></span>
+      </div>
+      <a id="workspace-frame-ext" href="#" target="_blank" rel="noopener noreferrer" class="font-semibold text-indigo-600 hover:underline">
+        Open Standalone Tab ↗
+      </a>
+    </div>
+    <iframe id="hub-module-iframe" title="Embedded Campus Module" class="w-full flex-1 min-h-[760px] bg-white border border-slate-200 rounded-2xl shadow-sm"></iframe>
+  </section>
+
+</body>
+</html>
